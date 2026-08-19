@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracker</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f2ee;
+      --fg: #1a1a1a;
+      --muted: #5c5c5c;
+      --card: #fff;
+      --line: #d6d3cd;
+      --accent: #1f4d3a;
+      --danger: #8b2e2e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161615;
+        --fg: #eeeae3;
+        --muted: #a39e95;
+        --card: #22211f;
+        --line: #3a3834;
+        --accent: #8fbfa6;
+        --danger: #e07a7a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      max-width: 42rem;
+      padding: 1.25rem 1rem 3rem;
+      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    h1 { font-size: 1.25rem; font-weight: 650; margin: 0 0 0.15rem; }
+    h2 { font-size: 1rem; font-weight: 650; margin: 0 0 0.6rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.1rem; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem 0.9rem 0.7rem;
+      margin-bottom: 1rem;
+    }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      display: grid;
+      grid-template-columns: 1.4rem 1fr auto auto;
+      gap: 0.45rem 0.55rem;
+      align-items: start;
+      padding: 0.55rem 0;
+      border-top: 1px solid var(--line);
+    }
+    li:first-child { border-top: 0; }
+    li input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin-top: 0.2rem; }
+    li .text {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      resize: none;
+      overflow: hidden;
+      min-height: 1.45em;
+      height: auto;
+      padding: 0.15rem 0;
+    }
+    li.done .text { text-decoration: line-through; color: var(--muted); }
+    li input[type="date"] {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0.2rem 0.3rem;
+      border-radius: 6px;
+      max-width: 8.6rem;
+    }
+    button {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+      font-size: 0.9rem;
+      border-radius: 7px;
+      padding: 0.4rem 0.65rem;
+      cursor: pointer;
+    }
+    button.del { color: var(--danger); padding: 0.25rem 0.45rem; }
+    .add {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 0.4rem;
+      margin-top: 0.65rem;
+    }
+    .add input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+      padding: 0.45rem 0.55rem;
+      border-radius: 7px;
+    }
+    .add input[type="date"] {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.4rem;
+      border-radius: 7px;
+    }
+    .add button { background: var(--accent); color: #fff; border-color: transparent; }
+    @media (prefers-color-scheme: dark) {
+      .add button { color: #122018; }
+    }
+    .tools { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .tools input[type="file"] { font-size: 0.85rem; }
+    @media (max-width: 520px) {
+      li { grid-template-columns: 1.4rem 1fr auto; }
+      li input[type="date"] { grid-column: 2; max-width: 100%; }
+      li .del { grid-column: 3; grid-row: 1; }
+      .add { grid-template-columns: 1fr auto; }
+      .add input[type="date"] { grid-column: 1; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Tracker</h1>
+  <p class="meta">Last updated: <span id="updated">—</span></p>
+
+  <section>
+    <h2>Do</h2>
+    <ul id="do"></ul>
+    <form class="add" data-list="do">
+      <input type="text" name="text" placeholder="Add a line" required>
+      <input type="date" name="due" aria-label="Due date">
+      <button type="submit">Add</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Waiting on you</h2>
+    <ul id="waiting"></ul>
+    <form class="add" data-list="waiting">
+      <input type="text" name="text" placeholder="Add a line" required>
+      <input type="date" name="due" aria-label="Due date">
+      <button type="submit">Add</button>
+    </form>
+  </section>
+
+  <div class="tools">
+    <button type="button" id="download">Download JSON</button>
+    <label>Load JSON <input type="file" id="load" accept="application/json,.json"></label>
+  </div>
+
+  <script>
+    const KEY = "tracker-v1";
+    const SEED = {
+      do: [
+        { id: "d1", text: "Fidelity: sell 46 ServiceNow restricted stock units. Exercise and sell 264 incentive stock options the same day.", due: "", done: false },
+        { id: "d2", text: "Chicago: which department owns Armis, then uncovered industrial control systems.", due: "", done: false },
+        { id: "d3", text: "Macomb County Public Works: which sites are not in Armis. Great Lakes Water Authority only through Brian Baker.", due: "", done: false },
+        { id: "d4", text: "Ohio legislative customer: confirm Legislative Information Systems.", due: "", done: false },
+        { id: "d5", text: "Ohio Attorney General: is the Andy Wilson contact live. Tenable renews 19 Aug 2026.", due: "2026-08-19", done: false }
+      ],
+      waiting: [
+        { id: "w1", text: "Fidelity tickets in", due: "", done: false },
+        { id: "w2", text: "Chicago owner / Legislative Information Systems yes or no / Attorney General contact under Wilson", due: "", done: false },
+        { id: "w3", text: "The three objections you actually hear", due: "", done: false }
+      ]
+    };
+
+    let state = { updated: null, do: [], waiting: [] };
+
+    function uid() {
+      return "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (!raw) {
+          state = { updated: new Date().toISOString(), do: SEED.do, waiting: SEED.waiting };
+          save(false);
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        state = normalize(parsed);
+      } catch (e) {
+        state = { updated: new Date().toISOString(), do: SEED.do, waiting: SEED.waiting };
+      }
+    }
+
+    function normalize(data) {
+      const item = (x) => ({
+        id: String(x.id || uid()),
+        text: String(x.text || ""),
+        due: x.due || "",
+        done: !!x.done
+      });
+      return {
+        updated: data.updated || new Date().toISOString(),
+        do: Array.isArray(data.do) ? data.do.map(item) : [],
+        waiting: Array.isArray(data.waiting) ? data.waiting.map(item) : []
+      };
+    }
+
+    function save(touch) {
+      if (touch !== false) state.updated = new Date().toISOString();
+      localStorage.setItem(KEY, JSON.stringify(state));
+      stamp();
+    }
+
+    function stamp() {
+      const el = document.getElementById("updated");
+      if (!state.updated) { el.textContent = "—"; return; }
+      const d = new Date(state.updated);
+      el.textContent = isNaN(d) ? state.updated : d.toLocaleString();
+    }
+
+    function autosize(el) {
+      el.style.height = "auto";
+      el.style.height = el.scrollHeight + "px";
+    }
+
+    function render() {
+      draw("do");
+      draw("waiting");
+      stamp();
+    }
+
+    function draw(list) {
+      const ul = document.getElementById(list);
+      ul.innerHTML = "";
+      state[list].forEach((item) => {
+        const li = document.createElement("li");
+        if (item.done) li.classList.add("done");
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = item.done;
+        cb.setAttribute("aria-label", "Done");
+        cb.addEventListener("change", () => {
+          item.done = cb.checked;
+          save();
+          render();
+        });
+
+        const text = document.createElement("textarea");
+        text.className = "text";
+        text.rows = 1;
+        text.value = item.text;
+        text.addEventListener("input", () => autosize(text));
+        text.addEventListener("change", () => {
+          item.text = text.value.trim();
+          save();
+          autosize(text);
+        });
+
+        const due = document.createElement("input");
+        due.type = "date";
+        due.value = item.due || "";
+        due.setAttribute("aria-label", "Due date");
+        due.addEventListener("change", () => {
+          item.due = due.value;
+          save();
+        });
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "del";
+        del.textContent = "Delete";
+        del.addEventListener("click", () => {
+          state[list] = state[list].filter((x) => x.id !== item.id);
+          save();
+          render();
+        });
+
+        li.append(cb, text, due, del);
+        ul.appendChild(li);
+        autosize(text);
+      });
+    }
+
+    document.querySelectorAll("form.add").forEach((form) => {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const list = form.dataset.list;
+        const text = form.text.value.trim();
+        if (!text) return;
+        state[list].push({ id: uid(), text, due: form.due.value, done: false });
+        form.reset();
+        save();
+        render();
+      });
+    });
+
+    document.getElementById("download").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "tracker.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById("load").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state = normalize(JSON.parse(reader.result));
+          save();
+          render();
+        } catch (err) {
+          alert("Could not load that JSON.");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    window.addEventListener("resize", () => {
+      document.querySelectorAll("li .text").forEach(autosize);
+    });
+
+    load();
+    render();
+  </script>
+</body>
+</html>
