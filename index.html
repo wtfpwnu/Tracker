@@ -48,8 +48,8 @@
     ul { list-style: none; margin: 0; padding: 0; }
     li {
       display: grid;
-      grid-template-columns: 1.4rem 1fr auto auto;
-      gap: 0.45rem 0.55rem;
+      grid-template-columns: 1.4rem 1fr auto auto auto;
+      gap: 0.45rem 0.45rem;
       align-items: start;
       padding: 0.55rem 0;
       border-top: 1px solid var(--line);
@@ -89,6 +89,12 @@
       padding: 0.4rem 0.65rem;
       cursor: pointer;
     }
+    button.why {
+      min-width: 2rem;
+      padding: 0.25rem 0.45rem;
+      color: var(--accent);
+      font-weight: 650;
+    }
     button.del { color: var(--danger); padding: 0.25rem 0.45rem; }
     .add {
       display: grid;
@@ -120,10 +126,44 @@
     }
     .tools { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
     .tools input[type="file"] { font-size: 0.85rem; }
+    #pop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 10;
+    }
+    #pop.open { display: flex; }
+    #pop .card {
+      width: min(28rem, 100%);
+      background: var(--card);
+      color: var(--fg);
+      border-radius: 12px;
+      padding: 1rem 1rem 0.85rem;
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+    }
+    #pop h3 { margin: 0 0 0.45rem; font-size: 1rem; }
+    #pop textarea {
+      width: 100%;
+      min-height: 7rem;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+      border-radius: 8px;
+      padding: 0.55rem 0.6rem;
+      resize: vertical;
+    }
+    #pop .row { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.7rem; }
     @media (max-width: 520px) {
-      li { grid-template-columns: 1.4rem 1fr auto; }
+      li { grid-template-columns: 1.4rem 1fr auto auto; }
       li input[type="date"] { grid-column: 2; max-width: 100%; }
-      li .del { grid-column: 3; grid-row: 1; }
+      li .why { grid-column: 3; grid-row: 1; }
+      li .del { grid-column: 4; grid-row: 1; }
       .add { grid-template-columns: 1fr auto; }
       .add input[type="date"] { grid-column: 1; }
     }
@@ -158,24 +198,38 @@
     <label>Load JSON <input type="file" id="load" accept="application/json,.json"></label>
   </div>
 
+  <div id="pop" role="dialog" aria-modal="true" aria-labelledby="pop-title">
+    <div class="card">
+      <h3 id="pop-title"></h3>
+      <textarea id="pop-note" placeholder="What you need to do"></textarea>
+      <div class="row">
+        <button type="button" id="pop-close">Got it</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const KEY = "tracker-v1";
     const SEED = {
       do: [
-        { id: "d1", text: "Fidelity: sell 46 ServiceNow restricted stock units. Exercise and sell 264 incentive stock options the same day.", due: "", done: false },
-        { id: "d2", text: "Chicago: which department owns Armis, then uncovered industrial control systems.", due: "", done: false },
-        { id: "d3", text: "Macomb County Public Works: which sites are not in Armis. Great Lakes Water Authority only through Brian Baker.", due: "", done: false },
-        { id: "d4", text: "Ohio legislative customer: confirm Legislative Information Systems.", due: "", done: false },
-        { id: "d5", text: "Ohio Attorney General: is the Andy Wilson contact live. Tenable renews 19 Aug 2026.", due: "2026-08-19", done: false }
+        { id: "d1", text: "Fidelity: sell 46 ServiceNow restricted stock units. Exercise and sell 264 incentive stock options the same day.", due: "", done: false, note: "Open the Fidelity stock plan. Sell the 46 restricted stock units from the 15 Aug vest. Exercise and sell the 264 incentive stock options (strike 16.25) the same day. Cash to Schwab Hold. Do not hold the options. Tell Artak when the tickets are in." },
+        { id: "d2", text: "Chicago: which department owns Armis, then uncovered industrial control systems.", due: "", done: false, note: "Ask the live contact who owns Armis today: Department of Technology and Innovation or a line department. Then ask which industrial control systems are not covered. Do not treat city coverage as citywide." },
+        { id: "d3", text: "Macomb County Public Works: which sites are not in Armis. Great Lakes Water Authority only through Brian Baker.", due: "", done: false, note: "Stay with Candice Miller’s Public Works office. Ask which pump, interceptor, or plant sites are not in Armis. Use the water-plant hacking campaign as the talking point. Do not claim Macomb was hit. Great Lakes Water Authority only if Brian Baker will make the intro." },
+        { id: "d4", text: "Ohio legislative customer: confirm Legislative Information Systems.", due: "", done: false, note: "Confirm the legal entity is Legislative Information Systems. Then walk to the House, Senate, and Legislative Service Commission they already support." },
+        { id: "d5", text: "Ohio Attorney General: is the Andy Wilson contact live. Tenable renews 19 Aug 2026.", due: "2026-08-19", done: false, note: "Confirm the relationship survived the change from Yost to Andy Wilson. If yes, their Tenable renewal is a stack fact, not a new deal. Only then walk industrial systems at the Bureau of Criminal Investigation." }
       ],
       waiting: [
-        { id: "w1", text: "Fidelity tickets in", due: "", done: false },
-        { id: "w2", text: "Chicago owner / Legislative Information Systems yes or no / Attorney General contact under Wilson", due: "", done: false },
-        { id: "w3", text: "The three objections you actually hear", due: "", done: false }
+        { id: "w1", text: "Fidelity tickets in", due: "", done: false, note: "After you submit the Fidelity tickets, tell Artak. The restricted-stock clock started 17 Aug." },
+        { id: "w2", text: "Chicago owner / Legislative Information Systems yes or no / Attorney General contact under Wilson", due: "", done: false, note: "Three answers change the week: which Chicago department is live, whether the legislative customer is Legislative Information Systems, and whether the Attorney General contact is still good under Wilson." },
+        { id: "w3", text: "The three objections you actually hear", due: "", done: false, note: "Send Artak the three fear-uncertainty lines you hear in deals. Brief will write retorts from those, not from generic battlecards." }
       ]
     };
 
+    const SEED_NOTES = {};
+    SEED.do.concat(SEED.waiting).forEach((x) => { SEED_NOTES[x.id] = x.note; });
+
     let state = { updated: null, do: [], waiting: [] };
+    let openItem = null;
 
     function uid() {
       return "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -189,8 +243,7 @@
           save(false);
           return;
         }
-        const parsed = JSON.parse(raw);
-        state = normalize(parsed);
+        state = normalize(JSON.parse(raw));
       } catch (e) {
         state = { updated: new Date().toISOString(), do: SEED.do, waiting: SEED.waiting };
       }
@@ -201,7 +254,8 @@
         id: String(x.id || uid()),
         text: String(x.text || ""),
         due: x.due || "",
-        done: !!x.done
+        done: !!x.done,
+        note: String(x.note || SEED_NOTES[x.id] || "")
       });
       return {
         updated: data.updated || new Date().toISOString(),
@@ -234,6 +288,23 @@
       stamp();
     }
 
+    function showPop(item) {
+      openItem = item;
+      document.getElementById("pop-title").textContent = item.text;
+      document.getElementById("pop-note").value = item.note || "";
+      document.getElementById("pop").classList.add("open");
+      document.getElementById("pop-note").focus();
+    }
+
+    function hidePop() {
+      if (openItem) {
+        openItem.note = document.getElementById("pop-note").value.trim();
+        save();
+      }
+      openItem = null;
+      document.getElementById("pop").classList.remove("open");
+    }
+
     function draw(list) {
       const ul = document.getElementById(list);
       ul.innerHTML = "";
@@ -262,6 +333,13 @@
           autosize(text);
         });
 
+        const why = document.createElement("button");
+        why.type = "button";
+        why.className = "why";
+        why.textContent = "?";
+        why.setAttribute("aria-label", "What to do");
+        why.addEventListener("click", () => showPop(item));
+
         const due = document.createElement("input");
         due.type = "date";
         due.value = item.due || "";
@@ -281,7 +359,7 @@
           render();
         });
 
-        li.append(cb, text, due, del);
+        li.append(cb, text, why, due, del);
         ul.appendChild(li);
         autosize(text);
       });
@@ -293,11 +371,21 @@
         const list = form.dataset.list;
         const text = form.text.value.trim();
         if (!text) return;
-        state[list].push({ id: uid(), text, due: form.due.value, done: false });
+        const item = { id: uid(), text, due: form.due.value, done: false, note: "" };
+        state[list].push(item);
         form.reset();
         save();
         render();
+        showPop(item);
       });
+    });
+
+    document.getElementById("pop-close").addEventListener("click", hidePop);
+    document.getElementById("pop").addEventListener("click", (e) => {
+      if (e.target.id === "pop") hidePop();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && document.getElementById("pop").classList.contains("open")) hidePop();
     });
 
     document.getElementById("download").addEventListener("click", () => {
